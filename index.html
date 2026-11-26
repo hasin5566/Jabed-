@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZIP to GitHub Auto Uploader</title>
+    <!-- JSZip Library for extracting ZIP files in browser -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --card-bg: #161b22;
+            --border-color: #30363d;
+            --text-primary: #c9d1d9;
+            --text-secondary: #8b949e;
+            --accent-color: #238636;
+            --accent-hover: #2ea043;
+            --blue-btn: #1f6feb;
+            --danger-color: #f85149;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            padding: 16px;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 20px;
+        }
+
+        header h1 {
+            font-size: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .settings-btn {
+            background: var(--card-bg);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .settings-btn.connected {
+            border-color: var(--accent-color);
+            color: #3fb950;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 16px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        input[type="text"], input[type="password"], select {
+            width: 100%;
+            padding: 10px 12px;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            margin-bottom: 14px;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--blue-btn);
+        }
+
+        .upload-box {
+            border: 2px dashed var(--border-color);
+            border-radius: 8px;
+            padding: 32px 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s;
+            margin-bottom: 16px;
+        }
+
+        .upload-box:hover {
+            border-color: var(--blue-btn);
+        }
+
+        .upload-box p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-top: 8px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-primary {
+            background-color: var(--accent-color);
+            color: #ffffff;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--accent-hover);
+        }
+
+        .btn-primary:disabled {
+            background-color: #21262d;
+            color: #484f58;
+            cursor: not-allowed;
+        }
+
+        .btn-blue {
+            background-color: var(--blue-btn);
+            color: #ffffff;
+        }
+
+        .file-list {
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            max-height: 220px;
+            overflow-y: auto;
+            padding: 10px;
+            margin-bottom: 16px;
+            font-family: monospace;
+            font-size: 0.85rem;
+        }
+
+        .file-item {
+            padding: 4px 6px;
+            border-bottom: 1px solid #21262d;
+            color: var(--text-primary);
+            word-break: break-all;
+        }
+
+        .file-item:last-child {
+            border-bottom: none;
+        }
+
+        .status-box {
+            margin-top: 16px;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            line-height: 1.5;
+            word-break: break-word;
+        }
+
+        .status-info {
+            background-color: rgba(31, 111, 235, 0.15);
+            border: 1px solid var(--blue-btn);
+            color: #58a6ff;
+        }
+
+        .status-success {
+            background-color: rgba(35, 134, 54, 0.15);
+            border: 1px solid var(--accent-color);
+            color: #3fb950;
+        }
+
+        .status-error {
+            background-color: rgba(248, 81, 73, 0.15);
+            border: 1px solid var(--danger-color);
+            color: #f85149;
+        }
+
+        .status-success a {
+            color: #58a6ff;
+            font-weight: bold;
+            text-decoration: underline;
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.75);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 100;
+        }
+
+        .modal {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            width: 100%;
+            max-width: 420px;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+
+        .help-text {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>📦 ZIP to GitHub</h1>
+        <button id="openSettingsBtn" class="settings-btn">⚙️ Settings</button>
+    </header>
+
+    <!-- Main Upload Card -->
+    <div class="card">
+        <div class="upload-box" id="dropZone">
+            <div style="font-size: 2rem;">📁</div>
+            <strong>এখানে ক্লিক করে ZIP ফাইল সিলেক্ট করুন</strong>
+            <p id="fileNameDisplay">কোনো ফাইল সিলেক্ট করা হয়নি</p>
+            <input type="file" id="zipInput" accept=".zip" class="hidden">
+        </div>
+
+        <!-- Extracted Files Preview -->
+        <div id="previewSection" class="hidden">
+            <label id="fileCountLabel">ফাইলসমূহ (সিরিয়াল অনুযায়ী):</label>
+            <div class="file-list" id="fileList"></div>
+
+            <button id="proceedBtn" class="btn btn-primary">আপলোড ও রিপোজিটরি তৈরি করুন ➔</button>
+        </div>
+    </div>
+
+    <!-- Status Output -->
+    <div id="statusBox" class="status-box hidden"></div>
+</div>
+
+<!-- Settings Modal (GitHub Connect) -->
+<div id="settingsModal" class="modal-overlay hidden">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>GitHub কানেক্ট সেটিংস</h3>
+            <button class="close-btn" id="closeSettingsBtn">✖</button>
+        </div>
+        <p class="help-text">
+            আপনার GitHub অ্যাকাউন্ট থেকে একটি <b>Personal Access Token (Classic)</b> তৈরি করুন এবং <b>repo</b> পারমিশন দিন।
+        </p>
+        <label for="ghTokenInput">GitHub Personal Access Token:</label>
+        <input type="password" id="ghTokenInput" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
+        <button id="saveTokenBtn" class="btn btn-blue">কানেক্ট ও সেভ করুন</button>
+    </div>
+</div>
+
+<!-- Repository Name Modal -->
+<div id="repoModal" class="modal-overlay hidden">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>নতুন রিপোজিটরি তথ্য</h3>
+            <button class="close-btn" id="closeRepoBtn">✖</button>
+        </div>
+        <label for="repoNameInput">রিপোজিটরির নাম দিন:</label>
+        <input type="text" id="repoNameInput" placeholder="my-awesome-project">
+
+        <label for="repoVisibility">রিপোজিটরি টাইপ:</label>
+        <select id="repoVisibility">
+            <option value="true" selected>Private (শুধুমাত্র আপনি দেখবেন)</option>
+            <option value="false">Public (সবাই দেখতে পাবে)</option>
+        </select>
+
+        <button id="confirmUploadBtn" class="btn btn-primary">গিটহাবে পুশ করুন 🚀</button>
+    </div>
+</div>
+
+<script>
+    // Elements
+    const openSettingsBtn = document.getElementById('openSettingsBtn');
+    const settingsModal = document.getElementById('settingsModal');
+    const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+    const ghTokenInput = document.getElementById('ghTokenInput');
+    const saveTokenBtn = document.getElementById('saveTokenBtn');
+
+    const dropZone = document.getElementById('dropZone');
+    const zipInput = document.getElementById('zipInput');
+    const fileNameDisplay = document.getElementById('fileNameDisplay');
+    const previewSection = document.getElementById('previewSection');
+    const fileList = document.getElementById('fileList');
+    const fileCountLabel = document.getElementById('fileCountLabel');
+    const proceedBtn = document.getElementById('proceedBtn');
+
+    const repoModal = document.getElementById('repoModal');
+    const closeRepoBtn = document.getElementById('closeRepoBtn');
+    const repoNameInput = document.getElementById('repoNameInput');
+    const repoVisibility = document.getElementById('repoVisibility');
+    const confirmUploadBtn = document.getElementById('confirmUploadBtn');
+    const statusBox = document.getElementById('statusBox');
+
+    let extractedFiles = []; // { path: string, contentBase64: string }
+    let githubUser = null;
+
+    // Check saved token on load
+    window.addEventListener('DOMContentLoaded', async () => {
+        const savedToken = localStorage.getItem('gh_pat_token');
+        if (savedToken) {
+            ghTokenInput.value = savedToken;
+            await verifyGitHubToken(savedToken, true);
+        }
+    });
+
+    // Settings Modal Handlers
+    openSettingsBtn.addEventListener('click', () => settingsModal.classList.remove('hidden'));
+    closeSettingsBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
+
+    saveTokenBtn.addEventListener('click', async () => {
+        const token = ghTokenInput.value.trim();
+        if (!token) {
+            alert('দয়া করে আপনার GitHub Token দিন।');
+            return;
+        }
+        saveTokenBtn.textContent = 'যাচাই করা হচ্ছে...';
+        saveTokenBtn.disabled = true;
+
+        const isValid = await verifyGitHubToken(token, false);
+        saveTokenBtn.textContent = 'কানেক্ট ও সেভ করুন';
+        saveTokenBtn.disabled = false;
+
+        if (isValid) {
+            localStorage.setItem('gh_pat_token', token);
+            settingsModal.classList.add('hidden');
+        }
+    });
+
+    async function verifyGitHubToken(token, silent) {
+        try {
+            const res = await fetch('https://api.github.com/user', {
+                headers: { 'Authorization': `token ${token}` }
+            });
+            if (!res.ok) throw new Error('Invalid Token');
+            const data = await res.json();
+            githubUser = data.login;
+            openSettingsBtn.textContent = `✅ ${githubUser}`;
+            openSettingsBtn.classList.add('connected');
+            if (!silent) showStatus(`সফলভাবে GitHub অ্যাকাউন্ট (${githubUser}) কানেক্ট হয়েছে!`, 'success');
+            return true;
+        } catch (err) {
+            openSettingsBtn.textContent = '⚙️ Settings';
+            openSettingsBtn.classList.remove('connected');
+            if (!silent) alert('টোকেনটি সঠিক নয়! আবার চেক করুন।');
+            return false;
+        }
+    }
+
+    // File Selection & ZIP Extraction
+    dropZone.addEventListener('click', () => zipInput.click());
+
+    zipInput.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        fileNameDisplay.textContent = `নির্বাচিত ফাইল: ${file.name}`;
+        repoNameInput.value = file.name.replace(/\.zip$/i, '').replace(/[^a-zA-Z0-9-_]/g, '-');
+        
+        showStatus('ZIP ফাইল এক্সট্রাক্ট করা হচ্ছে...', 'info');
+        extractedFiles = [];
+        fileList.innerHTML = '';
+
+        try {
+            const zip = await JSZip.loadAsync(file);
+            const entries = [];
+
+            zip.forEach((relativePath, zipEntry) => {
+                if (!zipEntry.dir) {
+                    entries.push({ relativePath, zipEntry });
+                }
+            });
+
+            if (entries.length === 0) {
+                showStatus('এই ZIP ফাইলের ভেতরে কোনো ফাইল পাওয়া যায়নি!', 'error');
+                return;
+            }
+
+            // Check if all files are inside a single root folder (common in zip downloads)
+            const firstSegments = entries.map(e => e.relativePath.split('/')[0]);
+            const allSameRoot = firstSegments.every(seg => seg === firstSegments[0]) && entries[0].relativePath.includes('/');
+
+            // Sort alphabetically so files appear neatly in sequence
+            entries.sort((a, b) => a.relativePath.localeCompare(b.relativePath));
+
+            for (const item of entries) {
+                let cleanPath = item.relativePath;
+                if (allSameRoot) {
+                    cleanPath = cleanPath.substring(cleanPath.indexOf('/') + 1);
+                }
+                if (!cleanPath) continue;
+
+                const base64Data = await item.zipEntry.async('base64');
+                extractedFiles.push({
+                    path: cleanPath,
+                    contentBase64: base64Data
+                });
+
+                const div = document.createElement('div');
+                div.className = 'file-item';
+                div.textContent = `📄 ${cleanPath}`;
+                fileList.appendChild(div);
+            }
+
+            fileCountLabel.textContent = `মোট ফাইল: ${extractedFiles.length}টি (সিরিয়াল অনুযায়ী):`;
+            previewSection.classList.remove('hidden');
+            statusBox.classList.add('hidden');
+        } catch (err) {
+            showStatus('ZIP ফাইলটি পড়তে সমস্যা হয়েছে: ' + err.message, 'error');
+        }
+    });
+
+    // Open Repo Modal when Upload Button Clicked
+    proceedBtn.addEventListener('click', () => {
+        const token = localStorage.getItem('gh_pat_token');
+        if (!token || !githubUser) {
+            alert('প্রথমে উপরের Settings বাটনে ক্লিক করে GitHub কানেক্ট করুন!');
+            settingsModal.classList.remove('hidden');
+            return;
+        }
+        repoModal.classList.remove('hidden');
+    });
+
+    closeRepoBtn.addEventListener('click', () => repoModal.classList.add('hidden'));
+
+    // Create Repo & Push All Files via Git Data API
+    confirmUploadBtn.addEventListener('click', async () => {
+        const repoName = repoNameInput.value.trim();
+        const isPrivate = repoVisibility.value === 'true';
+        const token = localStorage.getItem('gh_pat_token');
+
+        if (!repoName) {
+            alert('রিপোজিটরির একটি নাম দিন।');
+            return;
+        }
+
+        repoModal.classList.add('hidden');
+        proceedBtn.disabled = true;
+
+        try {
+            // Step 1: Create Repository (auto_init: true creates initial commit so Git Trees API works immediately)
+            showStatus(`১/৪: "${repoName}" নামে রিপোজিটরি তৈরি হচ্ছে...`, 'info');
+            const createRes = await fetch('https://api.github.com/user/repos', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `token ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    name: repoName,
+                    private: isPrivate,
+                    auto_init: true
+                })
+            });
+
+            const repoData = await createRes.json();
+            if (!createRes.ok) {
+                throw new Error(repoData.message || 'রিপোজিটরি তৈরি করা যায়নি (নামটি ইতিমধ্যে থাকতে পারে)।');
+            }
+
+            const defaultBranch = repoData.default_branch || 'main';
+
+            // Step 2: Get Latest Commit & Tree SHA
+            showStatus('২/৪: রিপোজিটরি স্ট্রাকচার প্রস্তুত হচ্ছে...', 'info');
+            const refRes = await fetch(`https://api.github.com/repos/${githubUser}/${repoName}/git/ref/heads/${defaultBranch}`, {
+                headers: { 'Authorization': `token ${token}` }
+            });
+            const refData = await refRes.json();
+            const latestCommitSha = refData.object.sha;
+
+            const commitRes = await fetch(`https://api.github.com/repos/${githubUser}/${repoName}/git/commits/${latestCommitSha}`, {
+                headers: { 'Authorization': `token ${token}` }
+            });
+            const commitData = await commitRes.json();
+            const baseTreeSha = commitData.tree.sha;
+
+            // Step 3: Create Blobs for each file
+            showStatus(`৩/৪: ${extractedFiles.length}টি ফাইল প্রসেস হচ্ছে...`, 'info');
+            const treeItems = [];
+
+            for (let i = 0; i < extractedFiles.length; i++) {
+                const file = extractedFiles[i];
+                const blobRes = await fetch(`https://api.github.com/repos/${githubUser}/${repoName}/git/blobs`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `token ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        content: file.contentBase64,
+                        encoding: 'base64'
+                    })
+                });
+                const blobData = await blobRes.json();
+                treeItems.push({
+                    path: file.path,
+                    mode: '100644',
+                    type: 'blob',
+                    sha: blobData.sha
+                });
+            }
+
+            // Step 4: Create New Tree, Commit, and Update Branch Reference
+            showStatus('৪/৪: গিটহাবে ফাইলগুলো সাজিয়ে পুশ করা হচ্ছে...', 'info');
+            const newTreeRes = await fetch(`https://api.github.com/repos/${githubUser}/${repoName}/git/trees`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `token ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    base_tree: baseTreeSha,
+                    tree: treeItems
+                })
+            });
+            const newTreeData = await newTreeRes.json();
+
+            const newCommitRes = await fetch(`https://api.github.com/repos/${githubUser}/${repoName}/git/commits`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `token ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    message: 'Uploaded extracted ZIP files',
+                    tree: newTreeData.sha,
+                    parents: [latestCommitSha]
+                })
+            });
+            const newCommitData = await newCommitRes.json();
+
+            await fetch(`https://api.github.com/repos/${githubUser}/${repoName}/git/refs/heads/${defaultBranch}`, {
+                method: 'PATCH',
+                headers: {
+                    'Authorization': `token ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    sha: newCommitData.sha
+                })
+            });
+
+            showStatus(
+                `🎉 সফলভাবে সম্পন্ন হয়েছে! সব ফাইল গিটহাবে সাজানো হয়ে গেছে।<br><br>` +
+                `রিপোজিটরি লিংক: <a href="${repoData.html_url}" target="_blank">${repoData.html_url}</a>`,
+                'success'
+            );
+
+        } catch (err) {
+            showStatus('❌ সমস্যা হয়েছে: ' + err.message, 'error');
+        } finally {
+            proceedBtn.disabled = false;
+        }
+    });
+
+    function showStatus(htmlMessage, type) {
+        statusBox
